@@ -120,6 +120,7 @@ cc_library_static {
         "-Werror",
         "-Wno-error=deprecated-declarations",
         "-Wno-multichar",
+        "-DMPEG2EXTRACTOR",
     ],
 
     sanitize: {
@@ -343,6 +344,7 @@ cc_library {
         "libstagefright_timedtext",
         "libstagefright_webm",
         "libyuv",
+		"//vendor/amlogic/common:libmediavendor_default",
     ],
 
     header_libs: [
@@ -371,6 +373,7 @@ cc_library {
         "-Werror",
         "-Wno-error=deprecated-declarations",
         "-Wno-multichar",
+        "-DAMEXTRACTOR",
     ],
 
     version_script: "exports.lds",
@@ -379,6 +382,9 @@ cc_library {
         debuggable: {
             // enable experiments only in userdebug and eng builds
             cflags: ["-DENABLE_STAGEFRIGHT_EXPERIMENTS"],
+        },
+        platform_sdk_version: {
+            cflags: ["-DANDROID_PLATFORM_SDK_VERSION=%d"],
         },
     },
 

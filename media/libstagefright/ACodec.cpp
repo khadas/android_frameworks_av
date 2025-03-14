@@ -66,6 +66,7 @@
 #include "include/SecureBuffer.h"
 #include "include/SharedMemoryBuffer.h"
 #include <media/stagefright/omx/OMXUtils.h>
+#include <MediaVendorExt.h>
 
 #include <server_configurable_flags/get_flags.h>
 
@@ -1776,7 +1777,7 @@ status_t ACodec::fillBuffer(BufferInfo *info) {
 
 status_t ACodec::setComponentRole(
         bool isEncoder, const char *mime) {
-    const char *role = GetComponentRole(isEncoder, mime);
+    const char *role = MediaVendorExt::imp()->getComponentRole(isEncoder, mime);
     if (role == NULL) {
         return BAD_VALUE;
     }
@@ -2152,7 +2153,7 @@ status_t ACodec::configureCodec(
                 requiresSwRenderer = true;
             }
 
-            if (mComponentName.startsWith("OMX.google.") || requiresSwRenderer) {
+            if ((mComponentName.startsWith("OMX.google.") ||  MediaVendorExt::imp()->isVendorSoftDecoder(mComponentName.c_str())) || requiresSwRenderer) {
                 usingSwRenderer = true;
                 haveNativeWindow = false;
                 (void)setPortMode(kPortIndexOutput, IOMX::kPortModePresetByteBuffer);
@@ -2398,6 +2399,12 @@ status_t ACodec::configureCodec(
             err = setupAC4Codec(encoder, numChannels, sampleRate);
         }
     }
+
+    if ( MediaVendorExt::imp()->isAudioExtendFormat(mime))
+        err = MediaVendorExt::imp()->setAudioExtendParameter(mime ,mOMXNode, msg);
+
+    if ( MediaVendorExt::imp()->isExtendFormat(mime))
+        err = MediaVendorExt::imp()->handleExtendParameter(mime ,mOMXNode, msg);
 
     if (err != OK) {
         return err;
@@ -3619,8 +3626,11 @@ status_t ACodec::setupVideoDecoder(
     }
 
     OMX_VIDEO_CODINGTYPE compressionFormat;
-    status_t err = GetVideoCodingTypeFromMime(mime, &compressionFormat);
 
+    status_t err = GetVideoCodingTypeFromMime(mime, &compressionFormat);
+    if (err != OK) {
+        err = MediaVendorExt::imp()->getVideoCodingTypeFromMimeEx(mime, &compressionFormat);
+    }
     if (err != OK) {
         return err;
     }
@@ -5724,6 +5734,13 @@ status_t ACodec::getPortFormat(OMX_U32 portIndex, sp<AMessage> &notify) {
                 }
 
                 default:
+                    if ( MediaVendorExt::imp()->isAudioExtendCoding((int)audioDef->eEncoding)) {
+                        err =  MediaVendorExt::imp()->getAudioExtendParameter((int)audioDef->eEncoding,
+                        portIndex ,mOMXNode, notify);
+                        if (err != OK)
+                        return err;
+                        break;
+                    }
                     ALOGE("Unsupported audio coding: %s(%d)\n",
                             asString(audioDef->eEncoding), audioDef->eEncoding);
                     return BAD_TYPE;
@@ -9203,7 +9220,7 @@ void ACodec::FlushingState::changeStateIfWeOwnAllBuffers() {
 status_t ACodec::queryCapabilities(
         const char* owner, const char* name, const char* mime, bool isEncoder,
         MediaCodecInfo::CapabilitiesWriter* caps) {
-    const char *role = GetComponentRole(isEncoder, mime);
+    const char *role = MediaVendorExt::imp()->getComponentRole(isEncoder, mime);
     if (role == NULL) {
         return BAD_VALUE;
     }
