@@ -86,8 +86,8 @@ class C2SoftMpeg4Enc::IntfImpl : public SimpleInterface<void>::BaseParams {
                 .withDefault(new C2StreamPictureSizeInfo::input(0u, 176, 144))
                 .withFields({
 #ifdef MPEG4
-                    C2F(mSize, width).inRange(16, 176, 16),
-                    C2F(mSize, height).inRange(16, 144, 16),
+                    C2F(mSize, width).inRange(16, /*176*/352, 16),
+                    C2F(mSize, height).inRange(16, /*144*/288, 16),
 #else
                     C2F(mSize, width).oneOf({176, 352}),
                     C2F(mSize, height).oneOf({144, 288}),
@@ -279,6 +279,17 @@ class C2SoftMpeg4Enc::IntfImpl : public SimpleInterface<void>::BaseParams {
         }
 #endif
         return C2R::Ok();
+    }
+
+    virtual c2_status_t config(
+            const std::vector<C2Param*> &params, c2_blocking_t mayBlock,
+            std::vector<std::unique_ptr<C2SettingResult>>* const failures,
+            bool updateParams = true,
+            std::vector<std::shared_ptr<C2Param>> *changes = nullptr) {
+        c2_status_t result;
+        result = C2InterfaceHelper::config(params, mayBlock, failures, updateParams, changes);
+        ALOGD("setting param result:%d",result);
+        return result;
     }
 
     // unsafe getters
