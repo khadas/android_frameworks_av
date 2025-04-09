@@ -986,7 +986,12 @@ status_t GraphicBufferSource::configure(const sp<ComponentWrapper>& component, i
             return err;
         }
 
-        consumerUsage |= GRALLOC_USAGE_HW_VIDEO_ENCODER;
+        //consumerUsage |= GRALLOC_USAGE_HW_VIDEO_ENCODER;
+        if (!((consumerUsage & GRALLOC_USAGE_SW_READ_MASK) == GRALLOC_USAGE_SW_READ_OFTEN)) {
+            consumerUsage |= GRALLOC_USAGE_HW_VIDEO_ENCODER;
+        }
+        ALOGD("graphicbuffersource consumerusage:%" PRId64"",consumerUsage);
+
         mBufferItemConsumer->setConsumerUsageBits(consumerUsage);
 
         // Set impl. defined format as default. Depending on the usage flags
