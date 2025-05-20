@@ -163,6 +163,11 @@ BinderResult<bool> NativePermissionController::checkPermission(PermissionEnum pe
                                                                uid_t uid) const {
     ALOGV("%s: checking %d for %u", __func__, static_cast<int>(perm), uid);
     if (uid == AID_ROOT || uid == AID_SYSTEM || uid == getuid()) return true;
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    /* If70bfb167e3bf5dcc45784afbf68ae5937e60c70 */
+    /* SWPL-211765: ignore MODIFY_AUDIO_SETTINGS Check for the uid of mediaserver */
+    if (uid == AID_MEDIA && perm == PermissionEnum::MODIFY_AUDIO_SETTINGS) return true;
+    /*[Amlogic end]-----------------------------------------------------------*/
     std::lock_guard l{m_};
     const auto& uids = permission_map_[static_cast<size_t>(perm)];
     if (!uids.empty()) {
