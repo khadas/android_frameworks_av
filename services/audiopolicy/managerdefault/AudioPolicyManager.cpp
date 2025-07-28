@@ -165,6 +165,26 @@ status_t AudioPolicyManager::setDeviceConnectionStateInt(
     if (state == AUDIO_POLICY_DEVICE_STATE_AVAILABLE) {
         device->setExtraAudioDescriptors(port.extraAudioDescriptors);
     }
+
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    /* Change-Id: Id79955b5ad62d270798f2febbf3769ba2702e6cc */
+    audio_devices_t device_type = legacyPort->ext.device.type;
+    if (audio_is_input_device(device_type) && port.gains.size() == 1 &&
+        (device_type == AUDIO_DEVICE_IN_HDMI || device_type == AUDIO_DEVICE_IN_HDMI_ARC ||
+         device_type == AUDIO_DEVICE_IN_LINE || device_type == AUDIO_DEVICE_IN_SPDIF )) {
+            audio_gain legacyaudiogain = aidl2legacy_AudioGain_audio_gain(port.gains[0],true).value();
+            AudioGains audioGains;
+            sp<AudioGain> audioGain = new AudioGain(0 /*index*/, true /*isInput*/);
+            audioGain->setMode(legacyaudiogain.mode);
+            audioGain->setMinValueInMb(legacyaudiogain.min_value);
+            audioGain->setMaxValueInMb(legacyaudiogain.max_value);
+            audioGain->setDefaultValueInMb(legacyaudiogain.default_value);
+            audioGain->setStepValueInMb(legacyaudiogain.step_value);
+            audioGains.push_back(audioGain);
+            device->setGains(audioGains);
+            ALOGI("add source gain for device:%s", device->toString().c_str());
+    }
+    /*[Amlogic end]-----------------------------------------------------------*/
     return setDeviceConnectionStateInt(device, state, deviceSwitch);
 }
 
