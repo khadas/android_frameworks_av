@@ -36,6 +36,9 @@
 #include "utils/Codec2Mapper.h"
 #include "C2NodeImpl.h"
 #include "Codec2Buffer.h"
+#include <android-base/properties.h>
+#include <cutils/properties.h>
+
 
 namespace android {
 
@@ -224,6 +227,13 @@ void C2NodeImpl::getConsumerUsageBits(uint64_t *usage) {
 void C2NodeImpl::getInputBufferParams(IAidlNode::InputBufferParams *params) {
     params->bufferCountActual = 16;
 
+    /*add for t7c 4k rgba screenrecord,codec_mm not enough*/
+    char strdevice[PROP_VALUE_MAX] = {0};
+    int len = property_get("ro.product.vendor.device",strdevice,NULL);
+    if (len && !strcmp(strdevice,"t7_an400") && mWidth * mHeight >= 3840 * 2160) {
+        params->bufferCountActual = 8;
+        ALOGE("set nBufferCountActual %d",params->bufferCountActual);
+    }
     // WORKAROUND: having more slots improve performance while consuming
     // more memory. This is a temporary workaround to reduce memory for
     // larger-than-4K scenario.
