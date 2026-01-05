@@ -941,6 +941,8 @@ sp<AMessage> VideoFrameDecoder::onGetFormatAndSeekOptions(
     if (!isSeekingClosest) {
         if (mComponentName.startsWithIgnoreCase("c2.")) {
             mUseBlockModel = android::media::codec::provider_->thumbnail_block_model();
+            videoFormat->setInt32("priority", 1);
+            videoFormat->setInt32("vendor.is-thumbnail.value", 1);
         } else {
             // OMX Codec
             videoFormat->setInt32("android._num-input-buffers", 1);
@@ -1275,7 +1277,12 @@ sp<AMessage> MediaImageDecoder::onGetFormatAndSeekOptions(
     if ((mGridRows == 1) && (mGridCols == 1)) {
         videoFormat->setInt32("android._num-input-buffers", 1);
         videoFormat->setInt32("android._num-output-buffers", 1);
+        videoFormat->setInt32("vendor.is-thumbnail.value", 1);
+    } else {
+        videoFormat->setInt32("vendor.is-multi-grid.value", 1);
     }
+
+    videoFormat->setInt32("priority", 1);
 
     /// Set the importance for thumbnail.
     videoFormat->setInt32(KEY_IMPORTANCE, kThumbnailImportance);
