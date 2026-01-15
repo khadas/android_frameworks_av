@@ -40,6 +40,7 @@
 #include <gui/Flags.h> // Remove with MediaSurfaceType
 
 #include <system/audio.h>
+#include "RemoteDisplay.h"
 
 namespace android {
 
@@ -255,6 +256,8 @@ public:
     virtual sp<IMediaCodecList> getCodecList() const;
 
     virtual sp<IRemoteDisplay> listenForRemoteDisplay(const String16 &opPackageName,
+            const sp<IRemoteDisplayClient>& client, const String8& iface);
+    sp<RemoteDisplay> loadRemoteDisplay(const String16 &opPackageName,
             const sp<IRemoteDisplayClient>& client, const String8& iface);
     virtual status_t            dump(int fd, const Vector<String16>& args);
 
@@ -514,6 +517,9 @@ private:
                 SortedVector< wp<MediaRecorderClient> > mMediaRecorderClients;
                 int32_t                     mNextConnId;
 
+    // RemoteDisplay for wfd-source
+    void* mRemoteDisplayLibHandle;
+    sp<RemoteDisplay> mRemoteDisplay;
 #ifdef FUZZ_MODE_MEDIA_PLAYER_SERVICE
 public:
     friend class sp<MediaPlayerService>;

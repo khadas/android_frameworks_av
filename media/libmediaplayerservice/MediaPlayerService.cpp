@@ -84,6 +84,8 @@
 #include "TestPlayerStub.h"
 #include <nuplayer/NuPlayerDriver.h>
 
+#include <stdlib.h>   // EXIT_FAILURE
+#include <dlfcn.h>    // dlopen, dlerror, dlsym, dlclose
 
 static const int kDumpLockRetries = 50;
 static const int kDumpLockSleepUs = 20000;
@@ -457,13 +459,19 @@ MediaPlayerService::MediaPlayerService()
 {
     ALOGV("MediaPlayerService created");
     mNextConnId = 1;
-
+    mRemoteDisplayLibHandle = NULL;
+    mRemoteDisplay = NULL;
     MediaPlayerFactory::registerBuiltinFactories();
 }
 
 MediaPlayerService::~MediaPlayerService()
 {
     ALOGV("MediaPlayerService destroyed");
+    mRemoteDisplay.clear();
+    if (mRemoteDisplayLibHandle) {
+        dlclose(mRemoteDisplayLibHandle);
+        mRemoteDisplayLibHandle = NULL;
+    }
 }
 
 sp<IMediaRecorder> MediaPlayerService::createMediaRecorder(
@@ -530,12 +538,41 @@ sp<IMediaCodecList> MediaPlayerService::getCodecList() const {
 }
 
 sp<IRemoteDisplay> MediaPlayerService::listenForRemoteDisplay(
-        const String16 &/*opPackageName*/,
-        const sp<IRemoteDisplayClient>& /*client*/,
-        const String8& /*iface*/) {
-    ALOGE("listenForRemoteDisplay is no longer supported!");
+        const String16 &opPackageName,
+        const sp<IRemoteDisplayClient>& client, const String8& iface) {
+    if (!checkPermission("android.permission.CONTROL_WIFI_DISPLAY")) {
+        return NULL;
+    }
 
-    return NULL;
+    //return new RemoteDisplay(opPackageName, client, iface.string());
+    return loadRemoteDisplay(opPackageName, client, iface);
+}
+
+sp<RemoteDisplay> MediaPlayerService::loadRemoteDisplay(const String16 &opPackageName,
+        const sp<IRemoteDisplayClient>& client, const String8& iface) {
+    if (!mRemoteDisplayLibHandle) {
+        mRemoteDisplayLibHandle = dlopen("libamwfd_source.so", RTLD_NOW);
+        if (mRemoteDisplayLibHandle) {
+            ALOGI("load libamwfd_source OK\n");
+        } else {
+            ALOGE("load libamwfd_source failed!\n");
+            return NULL;
+        }
+    }
+
+    typedef RemoteDisplay *(*CreateFunc)(const String16 &opPackageName, const sp<IRemoteDisplayClient>& client, const String8& iface);
+
+    CreateFunc createRemoteDisplay = NULL;
+    if (mRemoteDisplayLibHandle && !createRemoteDisplay) {
+        createRemoteDisplay = (CreateFunc)dlsym(
+                mRemoteDisplayLibHandle, "AmCreateRemoteDisplay");
+        ALOGI("Load remote display  %s\n",  createRemoteDisplay  == NULL ? "Failed" : "OK");
+    }
+    if (createRemoteDisplay) {
+       mRemoteDisplay = (*createRemoteDisplay)(opPackageName, client, iface);
+    }
+
+    return mRemoteDisplay;
 }
 
 status_t MediaPlayerService::AudioOutput::dump(int fd, const Vector<String16>& args) const
