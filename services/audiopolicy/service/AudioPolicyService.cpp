@@ -310,8 +310,17 @@ void AudioPolicyService::onFirstRef()
         mUidPolicy = uidPolicy;
         mSensorPrivacyPolicy = sensorPrivacyPolicy;
     }
-    uidPolicy->registerSelf();
-    sensorPrivacyPolicy->registerSelf();
+
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    // Aml_Audio_AutoPatch_Flag is the AutoPatch flag for the audio module !!!
+    // ################ Aml_Audio_AutoPatch_Flag #################
+    std::thread([uidPolicy, sensorPrivacyPolicy] {
+        uidPolicy->registerSelf();
+        ALOGI("[onFirstRef:%d] uidPolicy registerSelf success", __LINE__);
+        sensorPrivacyPolicy->registerSelf();
+        ALOGI("[onFirstRef:%d] sensorPrivacyPolicy registerSelf success", __LINE__);
+    }).detach();
+    /*[Amlogic end]-----------------------------------------------------------*/
 
     // Create spatializer if supported
     if (mAudioPolicyManager != nullptr) {

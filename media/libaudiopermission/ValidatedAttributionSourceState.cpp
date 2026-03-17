@@ -19,6 +19,8 @@
 #include <binder/IPCThreadState.h>
 #include <error/expected_utils.h>
 #include <utils/Log.h>
+#include <android-base/properties.h>
+#define LOG_TAG "ValidatedAttributionSourceState"
 
 using ::android::binder::Status;
 using ::android::error::BinderResult;
@@ -50,6 +52,18 @@ ValidatedAttributionSourceState::createFromTrustedUidNoPackage(
     } else {
         // For APIs which don't appropriately pass attribution sources or packages, we need
         // to populate the package name with our best guess.
+        /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+        static std::atomic<bool> isBootCompleted{false};
+        if (!isBootCompleted.load(std::memory_order_acquire)) {
+            if (::android::base::GetBoolProperty("sys.boot_completed", false)) {
+                isBootCompleted.store(true, std::memory_order_release);
+            } else {
+                attr.packageName = "early_boot_app";
+                ALOGI("[%s:%d] Early boot detected", __func__, __LINE__);
+                return ValidatedAttributionSourceState{std::move(attr)};
+            }
+        }
+        /*[Amlogic end]-----------------------------------------------------------*/
         const auto packageNames = VALUE_OR_RETURN(provider.getPackagesForUid(attr.uid));
         LOG_ALWAYS_FATAL_IF(packageNames.empty(), "%s BUG: empty package list from controller",
                             __PRETTY_FUNCTION__);

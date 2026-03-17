@@ -46,6 +46,7 @@
 #include <utils/Log.h>
 #include <utils/Trace.h>
 
+#include <cutils/properties.h>
 #include <linux/futex.h>
 #include <math.h>
 #include <sys/syscall.h>
@@ -777,8 +778,20 @@ void OpPlayAudioMonitor::onFirstRef()
     // cause a deadlock since this method can be called with the mThread->mLock held
     checkPlayAudioForUsage(/*doBroadcast=*/false);
     if (mPackageName.size()) {
-        mOpCallback = new PlayAudioOpCallback(this);
-        mAppOpsManager.startWatchingMode(AppOpsManager::OP_PLAY_AUDIO, mPackageName, mOpCallback);
+        /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+        static std::atomic<bool> bootCompleted{false};
+        if (!bootCompleted.load(std::memory_order_acquire)) {
+            if (property_get_bool("sys.boot_completed", false)) {
+                bootCompleted.store(true, std::memory_order_release);
+            }
+        }
+        if (bootCompleted.load(std::memory_order_acquire)) {
+            mOpCallback = new PlayAudioOpCallback(this);
+            mAppOpsManager.startWatchingMode(AppOpsManager::OP_PLAY_AUDIO, mPackageName, mOpCallback);
+        } else {
+            ALOGI("[%s:%d] boot not completed, skip startWatchingMode", __func__, __LINE__);
+        }
+        /*[Amlogic end]-----------------------------------------------------------*/
     } else {
         ALOGW("Skipping OpPlayAudioMonitor due to null package name");
     }
@@ -792,10 +805,22 @@ bool OpPlayAudioMonitor::hasOpPlayAudio() const {
 // - not called from constructor due to check on UID,
 // - not called from PlayAudioOpCallback because the callback is not installed in this case
 void OpPlayAudioMonitor::checkPlayAudioForUsage(bool doBroadcast) {
-    const bool hasAppOps =
-            mPackageName.size() &&
-            mAppOpsManager.checkAudioOpNoThrow(AppOpsManager::OP_PLAY_AUDIO, mUsage, mUid,
-                                               mPackageName) == AppOpsManager::MODE_ALLOWED;
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    static std::atomic<bool> bootCompleted{false};
+    if (!bootCompleted.load(std::memory_order_acquire)) {
+        if (property_get_bool("sys.boot_completed", false)) {
+            bootCompleted.store(true, std::memory_order_release);
+        }
+    }
+    bool hasAppOps = false;
+    if (bootCompleted.load(std::memory_order_acquire)) {
+        hasAppOps = mPackageName.size() &&
+                    mAppOpsManager.checkAudioOpNoThrow(AppOpsManager::OP_PLAY_AUDIO, mUsage, mUid,
+                                                       mPackageName) == AppOpsManager::MODE_ALLOWED;
+    } else {
+        hasAppOps = true;
+    }
+    /*[Amlogic end]-----------------------------------------------------------*/
 
     bool shouldChange = !hasAppOps;  // check if we need to update.
     if (mHasOpPlayAudio.compare_exchange_strong(shouldChange, hasAppOps)) {
@@ -3727,8 +3752,18 @@ AfPlaybackCommon::AfPlaybackCommon(IAfTrackBase& self, IAfThreadBase& thread,
     using media::permission::skipOpsForUid;
     using media::permission::ValidatedAttributionSourceState;
 
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    static std::atomic<bool> bootCompleted{false};
+    if (!bootCompleted.load(std::memory_order_acquire)) {
+        if (property_get_bool("sys.boot_completed", false)) {
+            bootCompleted.store(true, std::memory_order_release);
+        }
+    }
+
     // Don't bother for trusted uids
-    if (!skipOpsForUid(attributionSource.uid) && shouldPlaybackHarden) {
+    if (!skipOpsForUid(attributionSource.uid) && shouldPlaybackHarden &&
+            bootCompleted.load(std::memory_order_acquire)) {
+    /*[Amlogic end]-----------------------------------------------------------*/
         if (isOffloadOrMmap) {
             mExecutor.emplace();
         }

@@ -16,11 +16,14 @@
 
 #pragma once
 
+#include <android-base/properties.h>
 #include <binder/IActivityManager.h>
 #include <binder/IPCThreadState.h>
 #include <binder/IServiceManager.h>
 #include <media/MediaMetricsItem.h>
+#include <utils/Log.h>
 
+#include <atomic>
 #include <mutex>
 
 namespace android {
@@ -255,6 +258,20 @@ private:
 
     // Meyer's singleton is thread-safe.
     static const sp<IActivityManager>& getActivityManager() {
+        /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+        static const sp<IActivityManager> nullAm = nullptr;
+        static std::atomic<bool> isBootCompleted{false};
+        if (!isBootCompleted.load(std::memory_order_acquire)) {
+            if (::android::base::GetBoolProperty("sys.boot_completed", false)) {
+                isBootCompleted.store(true, std::memory_order_release);
+                ALOGI("[%s:%d] Boot completed, enabling ActivityManager service lookup", __func__, __LINE__);
+            } else {
+                ALOGI("[%s:%d] Early boot detected (sys.boot_completed is false), skip ActivityManager lookup", __func__, __LINE__);
+                return nullAm;
+            }
+        }
+        /*[Amlogic end]-----------------------------------------------------------*/
+
         static const auto activityManager = []() -> sp<IActivityManager> {
             const sp<IServiceManager> sm(defaultServiceManager());
             if (sm != nullptr) {

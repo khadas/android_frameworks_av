@@ -312,12 +312,15 @@ sp<media::IMediaMetricsService> getService() {
     // think of remainingBindAttempts as telling us whether service == nullptr because
     // (1) we haven't tried to initialize it yet
     // (2) we've tried to initialize it, but failed.
-    if (sMediaMetricsService == nullptr && sRemainingBindAttempts > 0) {
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    if (sMediaMetricsService == nullptr /*&& sRemainingBindAttempts > 0*/) {
         const char *badness = "";
         sp<IServiceManager> sm = defaultServiceManager();
         if (sm != nullptr) {
-            sp<IBinder> binder = sm->getService(String16(servicename));
+            sp<IBinder> binder = sm->checkService(String16(servicename));
             if (binder != nullptr) {
+                ALOGI("[%s:%d] get media.metrics service successfully.", __func__, __LINE__);
+                /*[Amlogic end]-----------------------------------------------------------*/
                 sMediaMetricsService = interface_cast<media::IMediaMetricsService>(binder);
                 sNotifier = new MediaMetricsDeathNotifier();
                 binder->linkToDeath(sNotifier);

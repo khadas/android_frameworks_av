@@ -115,9 +115,13 @@ BinderResult<std::vector<std::string>> NativePermissionController::getPackagesFo
     }
     std::lock_guard l{m_};
     if (!is_package_populated_) {
-        return unexpectedExceptionCode(
-                Status::EX_ILLEGAL_STATE,
-                "NPC::getPackagesForUid: controller never populated by system_server");
+        /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+        ALOGI("[%s:%d] controller never populated by system_server, return android", __func__, __LINE__);
+        return BinderResult<std::vector<std::string>>{{"android"}};
+//        return unexpectedExceptionCode(
+//                Status::EX_ILLEGAL_STATE,
+//                "NPC::getPackagesForUid: controller never populated by system_server");
+        /*[Amlogic end]-----------------------------------------------------------*/
     }
     const auto cursor = package_map_.find(uid);
     if (cursor != package_map_.end()) {
@@ -144,9 +148,13 @@ BinderResult<bool> NativePermissionController::validateUidPackagePair(
     }
     std::lock_guard l{m_};
     if (!is_package_populated_) {
-        return unexpectedExceptionCode(
-                Status::EX_ILLEGAL_STATE,
-                "NPC::validatedUidPackagePair: controller never populated by system_server");
+        /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+        ALOGI("[%s:%d] controller never populated by system_server, return true", __func__, __LINE__);
+        return true;
+//        return unexpectedExceptionCode(
+//                Status::EX_ILLEGAL_STATE,
+//                "NPC::validatedUidPackagePair: controller never populated by system_server");
+        /*[Amlogic end]-----------------------------------------------------------*/
     }
     const auto cursor = package_map_.find(uid);
     if (cursor == package_map_.end()) {
@@ -169,6 +177,12 @@ BinderResult<bool> NativePermissionController::checkPermission(PermissionEnum pe
     if (uid == AID_MEDIA && perm == PermissionEnum::MODIFY_AUDIO_SETTINGS) return true;
     /*[Amlogic end]-----------------------------------------------------------*/
     std::lock_guard l{m_};
+    /*[Amlogic start]+++++++++++++++++++++++++++++++++++++++++++++++++++++++++*/
+    if (!is_package_populated_) {
+        ALOGI("[%s:%d] controller never populated by system_server, return permission", __func__, __LINE__);
+        return true;
+    }
+    /*[Amlogic end]-----------------------------------------------------------*/
     const auto& uids = permission_map_[static_cast<size_t>(perm)];
     if (!uids.empty()) {
         const bool ret = std::binary_search(uids.begin(), uids.end(), uid);
