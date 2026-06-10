@@ -124,13 +124,18 @@ public:
 
     sp<IMediaCodecList> getLocalInstance() {
         std::unique_lock l(mLocalMutex);
+        static const bool skipCodecWipe = base::GetBoolProperty("media.stagefright.skip_codec_wipe", true);
 
         if (android::media::codec::provider_->in_process_sw_audio_codec_support()
                 && !mBootCompleted) {
             mBootCompleted = base::GetBoolProperty("sys.boot_completed", false);
             if (mLocalInstance != nullptr && mBootCompleted) {
-                ALOGI("Boot completed, will reset local instance.");
-                mLocalInstance = nullptr;
+                if (skipCodecWipe) {
+                    ALOGI("Boot completed, skipping reset of local instance due to Amlogic optimization.");
+                } else {
+                    ALOGI("Boot completed, will reset local instance.");
+                    mLocalInstance = nullptr;
+                }
             }
         }
         if (mLocalInstance == nullptr) {
@@ -161,12 +166,18 @@ public:
 
     sp<IMediaCodecList> getRemoteInstance() {
         std::unique_lock l(mRemoteMutex);
+        static const bool skipCodecWipe = base::GetBoolProperty("media.stagefright.skip_codec_wipe", true);
+
         if (android::media::codec::provider_->in_process_sw_audio_codec_support()
                 && !mBootCompletedRemote) {
             mBootCompletedRemote = base::GetBoolProperty("sys.boot_completed", false);
             if (mRemoteInstance != nullptr && mBootCompletedRemote) {
-                ALOGI("Boot completed, will reset remote instance.");
-                mRemoteInstance = nullptr;
+                if (skipCodecWipe) {
+                    ALOGI("Boot completed, skipping reset of remote instance due to Amlogic optimization.");
+                } else {
+                    ALOGI("Boot completed, will reset remote instance.");
+                    mRemoteInstance = nullptr;
+                }
             }
         }
         if (mRemoteInstance == nullptr) {
